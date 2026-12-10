@@ -25,22 +25,11 @@ Controladores PID tradicionais normalmente utilizam ganhos definidos previamente
 
 A proposta deste projeto é adicionar uma camada adaptativa baseada em Reinforcement Learning:
 
-```text
-Trajetória do AGV
-       ↓
-Erro de Rastreamento
-       ↓
-Controlador PID
-       ↓
-Ação do AGV
-       ↓
-Estado do Sistema
-       ↓
-Agente RL
-       ↓
-Ajuste dos Ganhos PID
-       ↓
-Novo Ciclo de Controle
+```mermaid
+flowchart TB
+    t["Trajetória do AGV"] --> e["Erro de rastreamento"] --> pid["Controlador PID"]
+    pid --> a["Ação do AGV"] --> s["Estado do sistema"] --> rl["Agente RL"]
+    rl --> g["Ajuste dos ganhos PID"] --> n["Novo ciclo de controle"]
 ```
 
 O agente atua como uma camada de adaptação sobre o controlador clássico, mantendo a estrutura PID como elemento central da estratégia de controle.
@@ -51,14 +40,11 @@ O agente atua como uma camada de adaptação sobre o controlador clássico, mant
 
 O projeto nasceu em dezembro de 2025 a partir da proposta documentada em [`PROJETO PROPOSTO.pdf`](PROJETO%20PROPOSTO.pdf), com a estrutura inicial de código descrita em [`Estrutura do Codigo.txt`](Estrutura%20do%20Codigo.txt):
 
-```text
-[ Ambiente AGV ]
-      ↑       ↓
-  Estado   Recompensa
-      ↑       ↓
- [ Agente RL ]
-      ↓
- Ajuste de Ganhos PID
+```mermaid
+flowchart LR
+    env["Ambiente AGV"] -->|"Estado"| rl["Agente RL"]
+    env -->|"Recompensa"| rl
+    rl --> aj["Ajuste de ganhos PID"]
 ```
 
 A evolução seguiu três versões, cada uma aditiva sobre a anterior:
@@ -115,44 +101,13 @@ O que este projeto demonstra:
 
 ## 🏗️ Arquitetura
 
-```text
-                    ┌─────────────────────┐
-                    │ Planned Trajectory  │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │   AGV Environment   │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                       Tracking Error
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │    PID Controller   │
-                    │     Kp / Ki / Kd     │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                         AGV Dynamics
-                               │
-                               ▼
-                          New State
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │      RL Agent       │
-                    │   Adaptive Layer    │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                      PID Gain Adjustment
-                               │
-                               └───────────┐
-                                           │
-                                           ▼
-                                   Next Control Cycle
+```mermaid
+flowchart TB
+    traj["Planned Trajectory"] --> env["AGV Environment"]
+    env -->|"Tracking Error"| pid["PID Controller<br/>Kp / Ki / Kd"]
+    pid --> dyn["AGV Dynamics"] --> st["New State"]
+    st --> rl["RL Agent<br/>Adaptive Layer"]
+    rl --> adj["PID Gain Adjustment"] --> nxt["Next Control Cycle"]
 ```
 
 ### PID adaptativo
@@ -167,14 +122,9 @@ Kp + Ki + Kd
 
 é evoluída para:
 
-```text
-RL Agent
-    ↓
-PID Gain Adaptation
-    ↓
-Kp / Ki / Kd
-    ↓
-Trajectory Tracking
+```mermaid
+flowchart LR
+    rl["RL Agent"] --> ad["PID Gain Adaptation"] --> k["Kp / Ki / Kd"] --> tt["Trajectory Tracking"]
 ```
 
 A principal característica da abordagem é permitir que os ganhos sejam ajustados dinamicamente em vez de depender exclusivamente de uma sintonia fixa.
@@ -222,33 +172,15 @@ verdade (fechando a lacuna deixada pelo stub vazio da V1) e só depois adicionar
 cima — a mesma progressão usada em sistemas estilo AlphaGo/AlphaZero (rede policy+value
 primeiro, busca em árvore depois).
 
-```text
-                    AGV Environment
-                           │
-                           ▼
-                      State s
-                           │
-                           ▼
-                 ┌───────────────────┐
-                 │   Dual Network    │
-                 │                   │
-                 │ Policy Head p(a)  │
-                 │ Value Head  V(s)  │
-                 └─────────┬─────────┘
-                           │
-                     Policy + Value
-                           │
-                           ▼
-                          MCTS
-                           │
-                           ▼
-                     Best Action
-                           │
-                           ▼
-                     PID Adaptation
-                           │
-                           ▼
-                          AGV
+```mermaid
+flowchart TB
+    env["AGV Environment"] -->|"State s"| dn
+    subgraph dn["Dual Network"]
+        ph["Policy Head p(a)"]
+        vh["Value Head V(s)"]
+    end
+    dn -->|"Policy + Value"| mcts["MCTS"]
+    mcts --> ba["Best Action"] --> pa["PID Adaptation"] --> agv["AGV"]
 ```
 
 | | V1 | V2 |
@@ -310,50 +242,27 @@ A V3 preenche a coluna da direita — e o `perturbation_tolerance` quantifica
 
 O agente observa o estado do sistema de controle e utiliza essa informação para ajustar os parâmetros do controlador PID.
 
-```text
-Estado
-  ↓
-RL Agent
-  ↓
-Ação
-  ↓
-ΔKp / ΔKi / ΔKd
-  ↓
-Novo PID
-  ↓
-AGV
-  ↓
-Novo Estado
+```mermaid
+flowchart LR
+    s["Estado"] --> rl["RL Agent"] --> a["Ação"] --> d["ΔKp / ΔKi / ΔKd"]
+    d --> np["Novo PID"] --> agv["AGV"] --> ns["Novo estado"]
 ```
 
 Dessa forma, o PID permanece responsável pelo controle, enquanto o agente de Reinforcement Learning atua como uma camada adaptativa.
 
 ### Pipeline de execução
 
-```text
-1. Inicialização do ambiente
-        ↓
-2. Definição da trajetória
-        ↓
-3. Inicialização do controlador PID
-        ↓
-4. Inicialização do agente RL
-        ↓
-5. Observação do estado
-        ↓
-6. Seleção da ação
-        ↓
-7. Ajuste dos ganhos PID
-        ↓
-8. Aplicação do controle
-        ↓
-9. Atualização do estado do AGV
-        ↓
-10. Cálculo do erro
-        ↓
-11. Atualização do agente
-        ↓
-12. Próximo ciclo
+```mermaid
+flowchart TB
+    subgraph ini["Inicialização"]
+        p1["1. Ambiente"] --> p2["2. Trajetória"] --> p3["3. Controlador PID"] --> p4["4. Agente RL"]
+    end
+    subgraph ciclo["Ciclo de controle"]
+        p5["5. Observação do estado"] --> p6["6. Seleção da ação"] --> p7["7. Ajuste dos ganhos PID"]
+        p7 --> p8["8. Aplicação do controle"] --> p9["9. Atualização do estado do AGV"]
+        p9 --> p10["10. Cálculo do erro"] --> p11["11. Atualização do agente"] --> p12["12. Próximo ciclo"]
+    end
+    p4 --> p5
 ```
 
 ---
@@ -393,13 +302,17 @@ O objetivo é encontrar configurações que proporcionem um melhor compromisso e
 
 ## 🧪 Desenvolvimento Experimental
 
-```text
-V1 ambiente + PID + agente placeholder
-   ↓
-V2 rede dual + MCTS (agente real)
-   ↓
-V3 ataques à observação · avaliação · treino robusto (REINFORCE)
+```mermaid
+flowchart LR
+    v1["V1<br/>ambiente + PID + agente placeholder"] --> v2["V2<br/>rede dual + MCTS"]
+    v2 --> v3["V3<br/>ataques · avaliação · treino robusto"]
 ```
+
+| Versão | Detalhe |
+|---|---|
+| V1 | ambiente + PID + agente placeholder |
+| V2 | rede dual + MCTS (agente real) |
+| V3 | ataques à observação · avaliação · treino robusto (REINFORCE) |
 
 **Achado real (não plantado):** na revisão para a V2 constatou-se que o agente da V1 (`agent/dqn_agent.py`) era um placeholder — `select_action` e `update` não tinham aprendizado real. A correção foi implementar primeiro a rede dual com sinal de treino de verdade e só depois acrescentar a busca MCTS, mantendo a V1 intacta para comparação.
 
@@ -430,15 +343,15 @@ O repositório não publica números de desempenho medidos no README. As métric
 ## 🖼️ Evidências
 
 <p align="center">
-  <a href="WgwboFNJaciEcSg6h4TKiz_1765909373968_na1fn_L2hvbWUvdWJ1bnR1L2Fndl9ybF9waWRfZGlhZ3JhbQ.webp"><img src="WgwboFNJaciEcSg6h4TKiz_1765909373968_na1fn_L2hvbWUvdWJ1bnR1L2Fndl9ybF9waWRfZGlhZ3JhbQ.webp" width="520"></a><br>
+  <a href="WgwboFNJaciEcSg6h4TKiz_1765909373968_na1fn_L2hvbWUvdWJ1bnR1L2Fndl9ybF9waWRfZGlhZ3JhbQ.webp"><img src="WgwboFNJaciEcSg6h4TKiz_1765909373968_na1fn_L2hvbWUvdWJ1bnR1L2Fndl9ybF9waWRfZGlhZ3JhbQ.webp" width="100%"></a><br>
   <sub>Diagrama da arquitetura RL + PID para AGV.</sub>
 </p>
 
 <p align="center">
-  <a href="Captura%20de%20tela%202025-12-16%20141932.jpg"><img src="Captura%20de%20tela%202025-12-16%20141932.jpg" width="380"></a>
-  <a href="Captura%20de%20tela%202025-12-16%20141951.jpg"><img src="Captura%20de%20tela%202025-12-16%20141951.jpg" width="380"></a><br>
-  <a href="Captura%20de%20tela%202025-12-16%20142035.jpg"><img src="Captura%20de%20tela%202025-12-16%20142035.jpg" width="380"></a>
-  <a href="Captura%20de%20tela%202025-12-16%20142052.jpg"><img src="Captura%20de%20tela%202025-12-16%20142052.jpg" width="380"></a><br>
+  <a href="Captura%20de%20tela%202025-12-16%20141932.jpg"><img src="Captura%20de%20tela%202025-12-16%20141932.jpg" width="49%"></a>
+  <a href="Captura%20de%20tela%202025-12-16%20141951.jpg"><img src="Captura%20de%20tela%202025-12-16%20141951.jpg" width="49%"></a><br>
+  <a href="Captura%20de%20tela%202025-12-16%20142035.jpg"><img src="Captura%20de%20tela%202025-12-16%20142035.jpg" width="49%"></a>
+  <a href="Captura%20de%20tela%202025-12-16%20142052.jpg"><img src="Captura%20de%20tela%202025-12-16%20142052.jpg" width="49%"></a><br>
   <sub>Capturas de tela da versão inicial (16/12/2025).</sub>
 </p>
 
@@ -459,16 +372,12 @@ A arquitetura pode ser explorada em situações como:
 
 ## 🔭 Visão de Longo Prazo
 
-```text
-RL + PID em simulação (V1)
-   ↓
-Dual Network + MCTS (V2)
-   ↓
-Robust / Adversarial RL (V3)
-   ↓
-Sim-to-Real · sensores reais · ROS
-   ↓
-Validação em AGV físico e implementação embarcada
+```mermaid
+flowchart TB
+    l1["RL + PID em simulação (V1)"] --> l2["Dual Network + MCTS (V2)"]
+    l2 --> l3["Robust / Adversarial RL (V3)"]
+    l3 --> l4["Sim-to-Real · sensores reais · ROS"]
+    l4 --> l5["Validação em AGV físico<br/>e implementação embarcada"]
 ```
 
 ---
